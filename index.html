@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>سباق الخيول الملكي</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Arial, sans-serif; user-select: none; }
+    body {
+      background: #0f172a;
+      color: #f8fafc;
+      overflow: hidden;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* الشريط العلوي */
+    .topbar {
+      background: rgba(15, 23, 42, 0.92);
+      border-bottom: 2px solid #eab308;
+      padding: 8px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      z-index: 20;
+    }
+    .title { font-size: 1.15rem; font-weight: 800; color: #fde047; display: flex; align-items: center; gap: 8px; }
+    .controls-bar { display: flex; align-items: center; gap: 8px; }
+    .btn {
+      background: linear-gradient(135deg, #eab308, #ca8a04);
+      color: #0f172a;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-weight: 800;
+      cursor: pointer;
+      font-size: 0.9rem;
+      transition: transform 0.1s, opacity 0.2s;
+    }
+    .btn:active { transform: scale(0.95); }
+    .btn.secondary { background: #334155; color: #f8fafc; }
+    .btn.danger { background: #ef4444; color: #fff; }
+
+    /* الخريطة المصغرة */
+    .minimap-wrap {
+      background: #1e293b;
+      padding: 6px 16px;
+      border-bottom: 1px solid #334155;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .minimap {
+      position: relative;
+      flex: 1;
+      height: 18px;
+      background: #0f172a;
+      border-radius: 99px;
+      overflow: hidden;
+      border: 1px solid #475569;
+    }
+    .minimap-finish {
+      position: absolute;
+      left: 0; top: 0; bottom: 0;
+      width: 6px;
+      background: repeating-linear-gradient(45deg, #fff, #fff 3px, #000 3px, #000 6px);
+    }
+    .mini-dot {
+      position: absolute;
+      top: 50%;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      border: 1px solid #fff;
+      transition: left 0.08s linear;
+    }
+    .dist-text { font-size: 0.85rem; color: #cbd5e1; min-width: 95px; text-align: left; }
+
+    /* مساحة اللعبة الرئيسية */
+    .game-area {
+      position: relative;
+      flex: 1;
+      overflow: hidden;
+      background: #87ceeb;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* لوحة الترتيب المباشر */
+    .leaderboard {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      background: rgba(15, 23, 42, 0.82);
+      border: 1px solid rgba(234, 179, 8, 0.5);
+      border-radius: 12px;
+      padding: 8px 10px;
+      width: 155px;
+      backdrop-filter: blur(6px);
+      z-index: 10;
+    }
+    .lb-title { font-size: 0.8rem; color: #fde047; font-weight: 800; margin-bottom: 6px; text-align: center; }
+    .lb-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.8rem;
+      padding: 2px 4px;
+      border-radius: 6px;
+      margin-bottom: 2px;
+    }
+    .lb-item.me { background: rgba(234, 179, 8, 0.25); font-weight: 800; }
+    .lb-name { display: flex; align-items: center; gap: 5px; }
+    .color-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+
+    /* شريط الطاقة وزر الاندفاع */
+    .hud-bottom {
+      position: absolute;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: rgba(15, 23, 42, 0.85);
+      padding: 8px 14px;
+      border-radius: 14px;
+      border: 1px solid #475569;
+      z-index: 10;
+      width: min(92vw, 460px);
+    }
+    .stamina-wrap { flex: 1; }
+    .stamina-label { font-size: 0.78rem; color: #cbd5e1; margin-bottom: 4px; display: flex; justify-content: space-between; }
+    .stamina-bar { height: 12px; background: #1e293b; border-radius: 99px; overflow: hidden; border: 1px solid #475569; }
+    .stamina-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #22c55e, #eab308); transition: width 0.08s; }
+    .boost-btn {
+      background: linear-gradient(135deg, #f97316, #ea580c);
+      color: #fff;
+      border: none;
+      padding: 10px 18px;
+      border-radius: 12px;
+      font-weight: 900;
+      font-size: 0.95rem;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(249, 115, 22, 0.4);
+    }
+    .boost-btn:active { transform: scale(0.95); }
+
+    /* شاشات البداية والنهاية */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.84);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 30;
+      padding: 16px;
+    }
+    .modal {
+      background: #1e293b;
+      border: 2px solid #eab308;
+      border-radius: 20px;
+      padding: 22px;
+      max-width: 520px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+    }
+    .modal h1 { color: #fde047; font-size: 1.7rem; margin-bottom: 8px; }
+    .modal p { color: #cbd5e1; font-size: 0.92rem; margin-bottom: 16px; line-height: 1.5; }
+    .racer-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    .racer-card {
+      background: #0f172a;
+      border: 2px solid #334155;
+      border-radius: 12px;
+      padding: 10px 6px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .racer-card:hover { border-color: #94a3b8; }
+    .racer-card.selected { border-color: #eab308; background: rgba(234, 179, 8, 0.14); transform: translateY(-2px); }
+    .racer
